@@ -1,0 +1,10 @@
+// Cloudflare config for ofs.farid-senpai.com.
+// Cloudflare reads this on every push to GitHub and deploys the files in ./public (no build step).
+{
+  "name": "farid-senpai-ofs",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "ofs.farid-senpai.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

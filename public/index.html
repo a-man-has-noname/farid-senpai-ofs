@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OFS Workbench — Farid Senpai</title>
+<meta name="description" content="Build, decode and check Temenos Transact (T24) OFS messages in your browser. Transactions, enquiries, response decoding and a quick reference. Nothing leaves your machine.">
+<meta property="og:title" content="OFS Workbench">
+<meta property="og:description" content="Build and decode Temenos Transact (T24) OFS messages in the browser.">
+<meta property="og:url" content="https://ofs.farid-senpai.com/">
+<meta property="og:image" content="https://farid-senpai.com/img/og-image.png">
+<link rel="canonical" href="https://ofs.farid-senpai.com/">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="/img/favicon-64.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="theme-color" content="#0c0c0e">
+<style>
+  :root {
+    --bg: #0c0c0e; --panel: #151518; --panel-2: #111114; --line: #26262b; --rule: #4a4a53;
+    --text: #e6ebf5; --muted: #93a0b8; --accent: #4f9dff; --accent-2: #7dd3fc;
+    --c-op: #4f9dff; --c-opt: #a78bfa; --c-usr: #fbbf24; --c-id: #f87171; --c-data: #34d399;
+    --warn: #fbbf24; --bad: #f87171; --good: #34d399;
+    --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    --dots-h: repeating-linear-gradient(90deg, var(--rule) 0 2px, transparent 2px 6px);
+    --dots-v: repeating-linear-gradient(180deg, var(--rule) 0 2px, transparent 2px 6px);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { overflow-x: clip; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; position: relative; }
+  @media (min-width: 700px) {
+    .wrap::before, .wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--dots-v); pointer-events: none; }
+    .wrap::before { left: 0; } .wrap::after { right: 0; }
+  }
+  .rule { position: relative; }
+  .rule::before { content: ""; position: absolute; left: -100vw; right: -100vw; top: 0; height: 1px; background: var(--dots-h); pointer-events: none; }
+
+  nav { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; font-family: var(--mono); font-size: 14px; }
+  nav a { text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
+  nav img { height: 30px; width: auto; }
+  nav .word span { color: var(--accent); }
+  nav .back { color: var(--muted); }
+  nav .back:hover { color: var(--text); }
+
+  header.intro { padding: 30px 0 26px; }
+  .label { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+  h1 { font-size: 34px; letter-spacing: -0.02em; line-height: 1.15; }
+  .sub { color: var(--muted); margin-top: 10px; max-width: 720px; }
+  .sub b { color: var(--text); font-weight: 600; }
+
+  .tabs { display: flex; gap: 4px; padding: 14px 0; flex-wrap: wrap; }
+  .tabs button { font: 600 13px var(--mono); color: var(--muted); background: none; border: 1px solid transparent; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected="true"] { color: var(--text); background: var(--panel); border-color: var(--line); }
+  .tabs button kbd { font: inherit; color: var(--rule); margin-left: 6px; font-size: 11px; }
+
+  .pane { padding: 26px 0 40px; }
+  .pane[hidden] { display: none; }
+  .cols { display: grid; gap: 24px; }
+  @media (min-width: 980px) { .cols { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: start; } .sticky { position: sticky; top: 16px; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card + .card { margin-top: 16px; }
+  .card h3 { font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .row + .row { margin-top: 12px; }
+  label.f { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  label.f i { font-style: normal; color: var(--rule); margin-left: 4px; }
+  input, select, textarea {
+    font: 14px var(--mono); color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: #4d5566; }
+  textarea { resize: vertical; line-height: 1.5; }
+  .pw { position: relative; }
+  .pw input { padding-right: 38px; }
+  .pw button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+
+  .btn { font: 600 13px var(--mono); color: var(--text); background: #1d1d21; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #06101f; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.ghost { background: none; border-color: transparent; color: var(--muted); padding: 4px 8px; }
+  .btn.ghost:hover { color: var(--text); border-color: var(--line); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chip { font: 12px var(--mono); color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+  .chip:hover { color: var(--text); border-color: var(--accent); border-style: solid; }
+
+  .grid-fields { display: grid; gap: 6px; }
+  .frow { display: grid; grid-template-columns: minmax(0, 1.3fr) 52px 52px minmax(0, 1.6fr) 30px; gap: 6px; align-items: center; }
+  .frow.hdr { font: 11px var(--mono); color: var(--rule); text-transform: uppercase; letter-spacing: .06em; }
+  .frow.hdr span { padding-left: 4px; }
+  .frow input { padding: 7px 8px; font-size: 13px; }
+  .frow .x { background: none; border: 0; color: var(--rule); cursor: pointer; font-size: 18px; line-height: 1; }
+  .frow .x:hover { color: var(--bad); }
+  .erow { grid-template-columns: minmax(0, 1.3fr) 84px minmax(0, 1.6fr) 30px; }
+  details.bulk { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  details.bulk summary { cursor: pointer; font-family: var(--mono); font-size: 12px; }
+  details.bulk textarea { margin: 8px 0; }
+
+  .out { font: 14px/1.65 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; word-break: break-all; white-space: pre-wrap; min-height: 76px; }
+  .out.empty { color: #4d5566; }
+  .s-op { color: var(--c-op); } .s-opt { color: var(--c-opt); } .s-usr { color: var(--c-usr); } .s-id { color: var(--c-id); } .s-data { color: var(--c-data); } .s-sep { color: #5b6273; }
+  .s-shell { color: var(--muted); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font: 11px var(--mono); color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: currentColor; vertical-align: 0; }
+  .legend .s-op, .legend .s-opt, .legend .s-usr, .legend .s-id, .legend .s-data { font-weight: 600; }
+  .meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; font: 12px var(--mono); color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { font: 12px var(--mono); background: none; border: 0; color: var(--muted); padding: 5px 10px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #1d1d21; color: var(--text); }
+
+  .notes { list-style: none; display: grid; gap: 6px; margin-top: 14px; }
+  .notes li { font-size: 13px; padding: 8px 10px 8px 30px; border-radius: 8px; position: relative; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+  .notes li::before { position: absolute; left: 10px; top: 8px; font-family: var(--mono); font-weight: 700; }
+  .notes li.warn { border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+  .notes li.warn::before { content: "!"; color: var(--warn); }
+  .notes li.bad { border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--text); }
+  .notes li.bad::before { content: "×"; color: var(--bad); }
+  .notes li.info::before { content: "i"; color: var(--accent-2); }
+  .notes li.ok { border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+  .notes li.ok::before { content: "✓"; color: var(--good); }
+  .notes code, .ref code, .sub code { font-family: var(--mono); font-size: 12px; color: var(--accent-2); }
+
+  .hist { list-style: none; display: grid; gap: 6px; }
+  .hist li { display: flex; gap: 8px; align-items: center; }
+  .hist button.load { flex: 1; min-width: 0; text-align: left; font: 12px var(--mono); color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist button.load:hover { color: var(--text); border-color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+
+  .status { display: inline-flex; align-items: center; gap: 8px; font: 600 13px var(--mono); padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); }
+  .status.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+  .status.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+  .status.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 13px; margin-top: 14px; }
+  .kv dt { font-family: var(--mono); color: var(--muted); }
+  .kv dd { font-family: var(--mono); word-break: break-all; }
+
+  .tbl-wrap { overflow: auto; margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; max-height: 560px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--panel-2); position: sticky; top: 0; }
+  td { font-family: var(--mono); word-break: break-word; }
+  td.n { color: var(--muted); white-space: nowrap; }
+  tr.err td { color: var(--bad); }
+  tr.ovr td { color: var(--warn); }
+  tr:last-child td { border-bottom: 0; }
+
+  .ref { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); margin-top: 16px; }
+  .ref table td:first-child { color: var(--accent-2); white-space: nowrap; }
+  .ref .card { margin: 0; }
+  .ref ul.traps { list-style: none; display: grid; gap: 10px; font-size: 14px; color: var(--muted); }
+  .ref ul.traps b { color: var(--text); font-weight: 600; }
+  .hide { display: none !important; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .2s; background: var(--panel); border: 1px solid var(--accent); color: var(--text); font: 13px var(--mono); padding: 9px 16px; border-radius: 10px; pointer-events: none; z-index: 20; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  footer { padding: 24px 0 40px; font: 13px var(--mono); color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  @media (max-width: 560px) {
+    h1 { font-size: 27px; }
+    .frow { grid-template-columns: minmax(0, 1fr) 40px 40px 26px; }
+    .frow input.v { grid-column: 1 / 4; }
+    .frow.hdr span:nth-child(4) { display: none; }
+    .erow { grid-template-columns: minmax(0, 1fr) 70px 26px; }
+    .erow input.v { grid-column: 1 / 3; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a href="https://farid-senpai.com" aria-label="farid-senpai home"><img src="/img/favicon.svg" alt=""><span class="word">farid<span>-</span>senpai</span></a>
+    <a class="back" href="https://farid-senpai.com">farid-senpai.com →</a>
+  </nav>
+
+  <header class="intro rule">
+    <div class="label" style="padding-top:26px">// tools / ofs</div>
+    <h1>OFS Workbench</h1>
+    <p class="sub">Build and decode <b>Temenos Transact (T24)</b> OFS messages. It escapes values for you, warns about the quirks that make <code>tSS</code> reject or split a message, and turns responses back into readable tables. <b>Everything runs in your browser</b>: passwords are never saved, logged or put in links.</p>
+  </header>
+
+  <div class="tabs rule" role="tablist">
+    <button role="tab" data-tab="txn" aria-selected="true">Transaction<kbd>1</kbd></button>
+    <button role="tab" data-tab="enq" aria-selected="false">Enquiry<kbd>2</kbd></button>
+    <button role="tab" data-tab="dec" aria-selected="false">Decode<kbd>3</kbd></button>
+    <button role="tab" data-tab="ref" aria-selected="false">Reference<kbd>4</kbd></button>
+  </div>
+
+  <!-- ============ TRANSACTION ============ -->
+  <section class="pane rule" id="p-txn">
+    <div class="cols">
+      <div>
+        <div class="presets" id="presets"></div>
+        <div class="card">
+          <h3>Operation &amp; options</h3>
+          <div class="row">
+            <label class="f"><span>Application *</span><input id="t-app" placeholder="CUSTOMER" spellcheck="false" autocomplete="off"></label>
+            <label class="f"><span>Version <i>optional</i></span><input id="t-ver" placeholder="e.g. YCO.INPUT" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="row">
+            <label class="f"><span>Function</span><select id="t-func">
+                <option value="I">I · input</option><option value="A">A · authorise</option><option value="S">S · see</option>
+                <option value="R">R · reverse</option><option value="D">D · delete</option><option value="V">V · verify</option>
+              </select></label>
+            <label class="f"><span>Process</span><select id="t-proc"><option value="PROCESS">PROCESS</option><option value="VALIDATE">VALIDATE · dry run</option><option value="">(default)</option></select></label>
+            <label class="f"><span>GTS control</span><select id="t-gts"><option value="">(default)</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+            <label class="f"><span>No. of auth</span><select id="t-auth"><option value="">(default)</option><option>0</option><option>1</option><option>2</option></select></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Sign-on <span class="muted" style="text-transform:none;letter-spacing:0">never saved</span></h3>
+          <div class="row">
+            <label class="f"><span>User *</span><input id="t-user" placeholder="INPUTT" spellcheck="false" autocomplete="off"></label>
+            <label class="f"><span>Password *</span><span class="pw"><input id="t-pass" type="password" placeholder="••••••" autocomplete="off"><button class="btn ghost" data-eye="t-pass" title="Show password" type="button">◉</button></span></label>
+            <label class="f"><span>Company <i>optional</i></span><input id="t-co" placeholder="ET0010001" spellcheck="false" autocomplete="off"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Record</h3>
+          <label class="f"><span>Transaction ID <i>blank = new record</i></span><input id="t-id" placeholder="e.g. 100724 or BNK/AC.EOD" spellcheck="false" autocomplete="off"></label>
+        </div>
+
+        <div class="card">
+          <h3>Fields <span class="btns"><button class="btn ghost" id="f-clear" type="button">clear</button><button class="btn" id="f-add" type="button">+ field</button></span></h3>
+          <div class="frow hdr"><span>field</span><span>mv</span><span>sv</span><span>value</span><span></span></div>
+          <div class="grid-fields" id="fields"></div>
+          <details class="bulk">
+            <summary>Paste fields as text</summary>
+            <textarea id="bulk" rows="4" placeholder="One per line, or comma separated:&#10;CUSTOMER=100724&#10;CATEGORY=1001&#10;STREET:2:1=12, Main Road" spellcheck="false"></textarea>
+            <button class="btn" id="bulk-go" type="button">Add to grid</button>
+            <span class="muted">&nbsp;Commas inside a value are fine when you put one field per line.</span>
+          </details>
+        </div>
+      </div>
+
+      <div class="sticky">
+        <div class="card">
+          <h3>OFS message
+            <span class="seg" role="group" aria-label="Output format">
+              <button type="button" data-fmt="raw" aria-pressed="true">raw</button>
+              <button type="button" data-fmt="tss" aria-pressed="false">tSS shell</button>
+            </span>
+          </h3>
+          <div class="out empty" id="t-out">Fill in the application, user and password…</div>
+          <div class="legend"><span class="s-op">operation</span><span class="s-opt">options</span><span class="s-usr">sign-on</span><span class="s-id">id</span><span class="s-data">data</span></div>
+          <div class="row hide" id="tss-opts" style="margin-top:12px"><label class="f"><span>tSS service</span><input id="tss-id" value="GCS" spellcheck="false"></label></div>
+          <div class="meta">
+            <span id="t-len">0 chars</span>
+            <span class="btns">
+              <button class="btn ghost" id="t-eye" type="button">show password</button>
+              <button class="btn ghost" id="t-link" type="button" title="Copies a link to this form without the password">share link</button>
+              <button class="btn primary" id="t-copy" type="button">Copy</button>
+            </span>
+          </div>
+          <ul class="notes" id="t-notes"></ul>
+        </div>
+        <div class="card">
+          <h3>Recent <button class="btn ghost" id="h-clear" type="button">clear</button></h3>
+          <ul class="hist" id="hist"></ul>
+          <p class="muted" id="hist-empty">Messages you copy show up here, without their passwords, on this device only.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENQUIRY ============ -->
+  <section class="pane rule" id="p-enq" hidden>
+    <div class="cols">
+      <div>
+        <div class="presets" id="e-presets"></div>
+        <div class="card">
+          <h3>Enquiry</h3>
+          <label class="f"><span>Enquiry name *</span><input id="e-name" placeholder="%CUSTOMER or ENQ.NAME" spellcheck="false" autocomplete="off"></label>
+          <p class="muted" style="margin-top:8px">A leading <code style="color:var(--accent-2)">%</code> lists the live file of an application, e.g. <code style="color:var(--accent-2)">%ACCOUNT</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Sign-on <span class="muted" style="text-transform:none;letter-spacing:0">shared with the Transaction tab</span></h3>
+          <div class="row">
+            <label class="f"><span>User *</span><input id="e-user" placeholder="INPUTT" spellcheck="false" autocomplete="off"></label>
+            <label class="f"><span>Password *</span><span class="pw"><input id="e-pass" type="password" placeholder="••••••" autocomplete="off"><button class="btn ghost" data-eye="e-pass" title="Show password" type="button">◉</button></span></label>
+            <label class="f"><span>Company <i>optional</i></span><input id="e-co" placeholder="ET0010001" spellcheck="false" autocomplete="off"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Selection criteria <button class="btn" id="c-add" type="button">+ criterion</button></h3>
+          <div class="frow erow hdr"><span>field</span><span>operand</span><span>value</span><span></span></div>
+          <div class="grid-fields" id="crit"></div>
+          <p class="muted" style="margin-top:10px">For <code style="color:var(--accent-2)">RG</code> / <code style="color:var(--accent-2)">NR</code> give two values separated by a space.</p>
+        </div>
+      </div>
+      <div class="sticky">
+        <div class="card">
+          <h3>OFS message</h3>
+          <div class="out empty" id="e-out">Fill in the enquiry, user and password…</div>
+          <div class="legend"><span class="s-op">ENQUIRY.SELECT</span><span class="s-usr">sign-on</span><span class="s-id">enquiry</span><span class="s-data">criteria</span></div>
+          <div class="meta">
+            <span id="e-len">0 chars</span>
+            <span class="btns"><button class="btn ghost" id="e-eye" type="button">show password</button><button class="btn primary" id="e-copy" type="button">Copy</button></span>
+          </div>
+          <ul class="notes" id="e-notes"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DECODE ============ -->
+  <section class="pane rule" id="p-dec" hidden>
+    <div class="card">
+      <h3>Paste an OFS request or response <span class="btns"><button class="btn ghost" id="d-sample" type="button">try a sample</button><button class="btn ghost" id="d-clear" type="button">clear</button></span></h3>
+      <textarea id="d-in" rows="5" placeholder="100724//1,MNEMONIC:1:1=ABCLTD,SHORT.NAME:1:1=ABC Ltd,…&#10;or an error such as  /MSG001/-1/NO,MNEMONIC:1:1=INPUT MISSING" spellcheck="false"></textarea>
+      <div class="btns" style="margin-top:10px">
+        <label class="muted" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="d-q" checked style="width:auto"> show <code style="color:var(--accent-2)">?</code> as a comma</label>
+        <label class="muted" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="d-group" checked style="width:auto"> group multi-values</label>
+      </div>
+    </div>
+    <div id="d-res"></div>
+  </section>
+
+  <!-- ============ REFERENCE ============ -->
+  <section class="pane rule" id="p-ref" hidden>
+    <input id="r-q" placeholder="Filter the reference… (e.g. INAU, LK, override)" spellcheck="false" autocomplete="off" style="max-width:420px">
+    <div class="ref" id="ref"></div>
+  </section>
+
+  <footer class="rule">
+    <span>Inspired by Peter Etelej's <a href="https://ofs.etelej.com/" rel="noopener">OFS message generator</a>.</span>
+    <span><a href="https://github.com/a-man-has-noname/farid-senpai-ofs" rel="noopener">source (MIT)</a> · © <span id="y">2026</span> <a href="https://farid-senpai.com">farid-senpai.com</a></span>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) n.append(k.nodeType ? k : String(k));
+    return n;
+  };
+  $('#y').textContent = new Date().getFullYear();
+
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1600); };
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); }
+    catch { const ta = el('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  };
+
+  /* ---------- tabs ---------- */
+  const showTab = (name) => {
+    $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+    $$('.pane').forEach(p => p.hidden = p.id !== 'p-' + name);
+  };
+  $$('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('keydown', e => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); showTab(['txn','enq','dec','ref'][e.key - 1]); }
+  });
+
+  /* ---------- escaping ---------- */
+  // Values: a comma inside a value is written as "?" in OFS. IDs: "," -> "?" and "/" -> "^".
+  const escVal = v => v.replace(/,/g, '?');
+  const escId = v => v.replace(/,/g, '?').replace(/\//g, '^');
+  const unescVal = v => v.replace(/\?/g, ',');
+
+  /* ---------- sign-on shared between tabs ---------- */
+  const pairs = [['t-user', 'e-user'], ['t-pass', 'e-pass'], ['t-co', 'e-co']];
+  for (const [a, b] of pairs) {
+    $('#' + a).addEventListener('input', () => { $('#' + b).value = $('#' + a).value; renderEnq(); });
+    $('#' + b).addEventListener('input', () => { $('#' + a).value = $('#' + b).value; renderTxn(); });
+  }
+  $$('[data-eye]').forEach(b => b.addEventListener('click', () => {
+    const i = $('#' + b.dataset.eye); const show = i.type === 'password';
+    for (const id of ['t-pass', 'e-pass']) $('#' + id).type = show ? 'text' : 'password';
+    $$('[data-eye]').forEach(x => x.textContent = show ? '◎' : '◉');
+  }));
+  for (const id of ['t-user', 't-co', 'e-user', 'e-co', 't-app', 'e-name']) $('#' + id).addEventListener('input', e => {
+    const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p);
+  });
+
+  /* ---------- field grid ---------- */
+  const fieldsBox = $('#fields');
+  const addField = (f = {}, focus = false) => {
+    const r = el('div', { class: 'frow' },
+      el('input', { class: 'fn', placeholder: 'FIELD.NAME', value: f.name || '', spellcheck: 'false', 'aria-label': 'Field name' }),
+      el('input', { class: 'mv', placeholder: '1', value: f.mv || '', inputmode: 'numeric', 'aria-label': 'Multi-value position' }),
+      el('input', { class: 'sv', placeholder: '1', value: f.sv || '', inputmode: 'numeric', 'aria-label': 'Sub-value position' }),
+      el('input', { class: 'v', placeholder: 'value', value: f.value || '', spellcheck: 'false', 'aria-label': 'Value' }),
+      el('button', { class: 'x', type: 'button', title: 'Remove field', 'aria-label': 'Remove field', onclick: () => { r.remove(); if (!fieldsBox.children.length) addField(); renderTxn(); } }, '×'));
+    r.querySelector('.fn').addEventListener('input', e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); });
+    r.querySelector('.v').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addField({}, true); } });
+    fieldsBox.append(r);
+    if (focus) r.querySelector('.fn').focus();
+    return r;
+  };
+  const getFields = () => $$('.frow', fieldsBox).map(r => ({
+    name: r.querySelector('.fn').value.trim(), mv: r.querySelector('.mv').value.trim(), sv: r.querySelector('.sv').value.trim(), value: r.querySelector('.v').value
+  })).filter(f => f.name);
+  const setFields = (list) => { fieldsBox.replaceChildren(); (list.length ? list : [{}]).forEach(f => addField(f)); };
+  $('#f-add').addEventListener('click', () => addField({}, true));
+  $('#f-clear').addEventListener('click', () => { setFields([]); renderTxn(); });
+
+  const parseToken = (tok) => {
+    const m = /^\s*([^:=]+?)\s*(?::(\d*))?(?::(\d*))?\s*=([\s\S]*)$/.exec(tok);
+    return m ? { name: m[1].toUpperCase(), mv: m[2] || '', sv: m[3] || '', value: m[4] } : null;
+  };
+  $('#bulk-go').addEventListener('click', () => {
+    const txt = $('#bulk').value.trim(); if (!txt) return;
+    const lines = txt.includes('\n') ? txt.split(/\n+/) : txt.split(',');
+    const got = lines.map(parseToken).filter(Boolean);
+    const existing = getFields();
+    setFields(existing.concat(got));
+    $('#bulk').value = ''; renderTxn(); toast(`Added ${got.length} field${got.length === 1 ? '' : 's'}`);
+  });
+
+  /* ---------- presets ---------- */
+  const PRESETS = {
+    'New customer': { app: 'CUSTOMER', func: 'I', id: '', fields: [
+      ['MNEMONIC', '', '', 'ABCLTD'], ['SHORT.NAME', '1', '', 'ABC Ltd'], ['NAME.1', '1', '', 'ABC Trading Limited'],
+      ['STREET', '1', '', '12 Main Road'], ['SECTOR', '', '', '1001'], ['LANGUAGE', '', '', '1'], ['NATIONALITY', '', '', 'ET'], ['RESIDENCE', '', '', 'ET']] },
+    'New account': { app: 'ACCOUNT', func: 'I', id: '', fields: [['CUSTOMER', '', '', '100724'], ['CATEGORY', '', '', '1001'], ['CURRENCY', '', '', 'USD']] },
+    'Funds transfer': { app: 'FUNDS.TRANSFER', func: 'I', id: '', fields: [
+      ['TRANSACTION.TYPE', '', '', 'AC'], ['DEBIT.ACCT.NO', '', '', ''], ['CREDIT.ACCT.NO', '', '', ''], ['DEBIT.CURRENCY', '', '', 'USD'], ['DEBIT.AMOUNT', '', '', '100']] },
+    'New loan (AA)': { app: 'AA.ARRANGEMENT.ACTIVITY', func: 'I', id: '', fields: [
+      ['ARRANGEMENT', '', '', 'NEW'], ['ACTIVITY', '', '', 'LENDING-NEW-ARRANGEMENT'], ['CUSTOMER', '', '', '100724'], ['PRODUCT', '', '', ''],
+      ['CURRENCY', '', '', 'USD'], ['PROPERTY', '1', '', 'COMMITMENT'], ['FIELD.NAME', '1', '1', 'AMOUNT'], ['FIELD.VALUE', '1', '1', '10000'],
+      ['FIELD.NAME', '1', '2', 'TERM'], ['FIELD.VALUE', '1', '2', '12M']] },
+    'Authorise': { app: '', func: 'A', id: '', fields: [] },
+    'See a record': { app: '', func: 'S', id: '', fields: [] },
+    'Dry run (validate)': { proc: 'VALIDATE' },
+  };
+  for (const name of Object.keys(PRESETS)) $('#presets').append(el('button', { class: 'chip', type: 'button', onclick: () => applyPreset(PRESETS[name]) }, name));
+  const applyPreset = (p) => {
+    if ('app' in p) $('#t-app').value = p.app || $('#t-app').value;
+    if (p.func) $('#t-func').value = p.func;
+    if ('id' in p) $('#t-id').value = p.id;
+    if (p.proc) $('#t-proc').value = p.proc;
+    if (p.fields) setFields(p.fields.map(([name, mv, sv, value]) => ({ name, mv, sv, value })));
+    renderTxn();
+    const first = (!$('#t-app').value && $('#t-app')) || (p.fields && !p.fields.length && $('#t-id')) || null;
+    if (first) first.focus();
+  };
+
+  /* ---------- build ---------- */
+  const fieldTok = f => {
+    const pos = f.mv || f.sv ? `:${f.mv || 1}:${f.sv || 1}` : '';
+    return `${f.name}${pos}=${escVal(f.value)}`;
+  };
+  const trimEnd = (parts) => { while (parts.length > 1 && parts[parts.length - 1] === '') parts.pop(); return parts; };
+  const buildTxn = (maskPw) => {
+    const s = {
+      app: $('#t-app').value.trim(), ver: $('#t-ver').value.trim(), func: $('#t-func').value, proc: $('#t-proc').value,
+      gts: $('#t-gts').value, auth: $('#t-auth').value, user: $('#t-user').value.trim(), pass: $('#t-pass').value,
+      co: $('#t-co').value.trim(), id: $('#t-id').value.trim(), fields: getFields()
+    };
+    const opts = trimEnd([s.ver, s.func, s.proc, s.gts, s.auth]).join('/');
+    const pw = maskPw && s.pass ? '•'.repeat(Math.min(s.pass.length, 8)) : s.pass;
+    const usr = trimEnd([s.user, pw, s.co]).join('/');
+    const segs = [['op', s.app], ['opt', opts], ['usr', usr], ['id', escId(s.id)]];
+    s.fields.forEach(f => segs.push(['data', fieldTok(f)]));
+    return { s, segs, text: segs.map(x => x[1]).join(',') };
+  };
+
+  const notesFor = (s, text) => {
+    const n = [];
+    if (!s.app) n.push(['bad', 'Application is required.']);
+    if (!s.user || !s.pass) n.push(['bad', 'User and password are required. tSS needs them in every message.']);
+    if (/[,/]/.test(s.pass)) n.push(['bad', 'The password contains <code>,</code> or <code>/</code>, which OFS uses as separators. This message will not sign on.']);
+    if (['A', 'S', 'R', 'D', 'V'].includes(s.func) && !s.id) n.push(['bad', `Function <code>${s.func}</code> needs a transaction ID.`]);
+    if (s.func === 'I' && !s.fields.length && s.id) n.push(['info', 'No fields: this opens the record and commits it unchanged (useful to re-validate it).']);
+    if (s.ver && s.ver.includes(',')) n.push(['warn', 'Put just the version name here (e.g. <code>YCO.INPUT</code>), not <code>APP,VERSION</code>.']);
+    if (/[/,]/.test(s.id)) n.push(['info', `ID written as <code>${escId(s.id)}</code>: in an ID, <code>,</code> becomes <code>?</code> and <code>/</code> becomes <code>^</code>. Some ids with <code>/</code> (BATCH, TSA.SERVICE) still can't be posted by OFS.`]);
+    for (const f of s.fields) {
+      const nm = `<code>${f.name}</code>`;
+      if (!f.value.trim()) n.push(['warn', `${nm} is empty. Fill it in, or remove the row (an empty value can blank the field).`]);
+      if (f.value.includes('//')) n.push(['bad', `${nm} contains <code>//</code>, which splits an OFS message. Rewrite it, e.g. <code>&amp;#47;&amp;#47;</code> inside XML.`]);
+      if (f.value.includes('?')) n.push(['warn', `${nm} contains <code>?</code>, which T24 reads back as a comma.`]);
+      if (f.value.includes('"')) n.push(['warn', `${nm} contains double quotes: they are stripped in multi-value fields and kept literally in single-value ones.`]);
+      if (f.value !== f.value.trim()) n.push(['warn', `${nm} has leading or trailing spaces; OFS trims them.`]);
+      if (f.value.includes(',')) n.push(['info', `Commas in ${nm} were written as <code>?</code>.`]);
+      if ((f.mv && !/^\d+$/.test(f.mv)) || (f.sv && !/^\d+$/.test(f.sv))) n.push(['bad', `${nm}: multi-value and sub-value positions must be numbers.`]);
+    }
+    const seen = new Set();
+    for (const f of s.fields) { const k = `${f.name}:${f.mv || 1}:${f.sv || 1}`; if (seen.has(k)) n.push(['warn', `<code>${k}</code> is set twice; T24 keeps the last one.`]); seen.add(k); }
+    if (text.length > 1000) n.push(['warn', `${text.length} characters. tSS handles about 1 KB per message, so split multi-values across several messages (the later ones amend the unauthorised record).`]);
+    if (fmt === 'tss') n.push(['info', 'Run it from the T24 UD directory so relative paths validate. One tRun session reads every line you feed it.']);
+    if (s.proc === 'VALIDATE') n.push(['info', 'VALIDATE runs every check but writes nothing: a safe dry run.']);
+    if (!n.some(x => x[0] === 'bad' || x[0] === 'warn') && s.app && s.user && s.pass) n.push(['ok', 'Looks good.']);
+    return n;
+  };
+  const renderNotes = (box, list) => box.replaceChildren(...list.map(([c, h]) => { const li = el('li', { class: c }); li.innerHTML = h; return li; }));
+
+  let fmt = 'raw', showPw = false;
+  const renderSegs = (out, segs, ready, emptyMsg, shellWrap) => {
+    out.replaceChildren(); out.classList.toggle('empty', !ready);
+    if (!ready) { out.textContent = emptyMsg; return; }
+    const titles = { op: 'operation', opt: 'options: version/function/process/gts/auth', usr: 'sign-on: user/password/company', id: 'transaction id', data: 'field:mv:sv=value' };
+    if (shellWrap) out.append(el('span', { class: 's-shell' }, shellWrap[0]));
+    segs.forEach(([k, v], i) => { if (i) out.append(el('span', { class: 's-sep' }, ',')); out.append(el('span', { class: 's-' + k, title: titles[k] }, v)); });
+    if (shellWrap) out.append(el('span', { class: 's-shell' }, shellWrap[1]));
+  };
+  const shellFor = (msg) => [`tRun tSS ${$('#tss-id').value.trim() || 'GCS'} <<'OFS'\n`, `\nOFS`];
+
+  const renderTxn = () => {
+    const real = buildTxn(false), shown = buildTxn(!showPw);
+    const ready = !!(real.s.app || real.s.user || real.s.fields.length);
+    renderSegs($('#t-out'), shown.segs, ready, 'Fill in the application, user and password…', fmt === 'tss' ? shellFor() : null);
+    $('#t-len').textContent = `${real.text.length} chars` + (real.text.length > 1000 ? ' · over 1 KB' : '');
+    $('#t-len').style.color = real.text.length > 1000 ? 'var(--warn)' : '';
+    renderNotes($('#t-notes'), ready ? notesFor(real.s, real.text) : []);
+  };
+  const outputText = () => { const t = buildTxn(false).text; return fmt === 'tss' ? shellFor().join(t) : t; };
+
+  $$('[data-fmt]').forEach(b => b.addEventListener('click', () => {
+    fmt = b.dataset.fmt; $$('[data-fmt]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    $('#tss-opts').classList.toggle('hide', fmt !== 'tss'); renderTxn();
+  }));
+  $('#tss-id').addEventListener('input', renderTxn);
+  $('#t-eye').addEventListener('click', () => { showPw = !showPw; $('#t-eye').textContent = showPw ? 'hide password' : 'show password'; $('#e-eye').textContent = $('#t-eye').textContent; renderTxn(); renderEnq(); });
+  $('#e-eye').addEventListener('click', () => $('#t-eye').click());
+  $('#p-txn').addEventListener('input', renderTxn);
+  $('#p-txn').addEventListener('change', renderTxn);
+
+  /* ---------- history (passwords removed) ---------- */
+  const HKEY = 'fsp-ofs-history';
+  const loadHist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch { return []; } };
+  const stripPw = (text) => {
+    const p = splitTop(text); if (p.length < 3) return text;
+    const u = p[2].split('/'); if (u.length > 1 && u[1]) u[1] = '****'; p[2] = u.join('/'); return p.join(',');
+  };
+  const saveHist = (text) => {
+    const clean = stripPw(text); let h = loadHist().filter(x => x !== clean); h.unshift(clean); h = h.slice(0, 12);
+    try { localStorage.setItem(HKEY, JSON.stringify(h)); } catch {}
+    renderHist();
+  };
+  const renderHist = () => {
+    const h = loadHist();
+    $('#hist').replaceChildren(...h.map(t => el('li', {},
+      el('button', { class: 'load', type: 'button', title: 'Load into the builder', onclick: () => loadRequest(t, true) }, t),
+      el('button', { class: 'btn ghost', type: 'button', title: 'Open in the decoder', onclick: () => { $('#d-in').value = t; showTab('dec'); decode(); } }, '⇢'))));
+    $('#hist-empty').classList.toggle('hide', h.length > 0);
+    $('#h-clear').classList.toggle('hide', !h.length);
+  };
+  $('#h-clear').addEventListener('click', () => { try { localStorage.removeItem(HKEY); } catch {} renderHist(); });
+
+  $('#t-copy').addEventListener('click', async () => {
+    const real = buildTxn(false);
+    if (!real.s.app) return toast('Add an application first');
+    await copy(outputText()); saveHist(real.text); toast(fmt === 'tss' ? 'Copied shell command' : 'Copied OFS message');
+  });
+
+  /* ---------- share link (never includes the password) ---------- */
+  $('#t-link').addEventListener('click', async () => {
+    const { s } = buildTxn(false);
+    const state = { a: s.app, v: s.ver, f: s.func, p: s.proc, g: s.gts, n: s.auth, u: s.user, c: s.co, i: s.id, d: s.fields.map(f => [f.name, f.mv, f.sv, f.value]) };
+    const url = location.origin + location.pathname + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+    await copy(url); toast('Link copied (without the password)');
+  });
+  const fromHash = () => {
+    const m = /#s=(.+)$/.exec(location.hash); if (!m) return false;
+    try {
+      const s = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+      $('#t-app').value = s.a || ''; $('#t-ver').value = s.v || ''; $('#t-func').value = s.f || 'I'; $('#t-proc').value = s.p ?? 'PROCESS';
+      $('#t-gts').value = s.g || ''; $('#t-auth').value = s.n || ''; $('#t-user').value = $('#e-user').value = s.u || '';
+      $('#t-co').value = $('#e-co').value = s.c || ''; $('#t-id').value = s.i || '';
+      setFields((s.d || []).map(([name, mv, sv, value]) => ({ name, mv, sv, value })));
+      return true;
+    } catch { return false; }
+  };
+
+  /* ---------- enquiry ---------- */
+  const OPS = ['EQ', 'NE', 'GT', 'GE', 'LT', 'LE', 'LK', 'UL', 'RG', 'NR', 'CT', 'NC', 'BW', 'EW', 'DNBW', 'DNEW'];
+  const critBox = $('#crit');
+  const addCrit = (c = {}, focus = false) => {
+    const sel = el('select', { class: 'op', 'aria-label': 'Operand' }, OPS.map(o => el('option', { value: o, selected: (c.op || 'EQ') === o }, o)));
+    const r = el('div', { class: 'frow erow' },
+      el('input', { class: 'fn', placeholder: 'FIELD', value: c.name || '', spellcheck: 'false', 'aria-label': 'Selection field' }), sel,
+      el('input', { class: 'v', placeholder: 'value', value: c.value || '', spellcheck: 'false', 'aria-label': 'Value' }),
+      el('button', { class: 'x', type: 'button', 'aria-label': 'Remove criterion', onclick: () => { r.remove(); if (!critBox.children.length) addCrit(); renderEnq(); } }, '×'));
+    r.querySelector('.fn').addEventListener('input', e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); });
+    critBox.append(r); if (focus) r.querySelector('.fn').focus();
+  };
+  const getCrit = () => $$('.frow', critBox).map(r => ({ name: r.querySelector('.fn').value.trim(), op: r.querySelector('.op').value, value: r.querySelector('.v').value.trim() })).filter(c => c.name);
+  $('#c-add').addEventListener('click', () => addCrit({}, true));
+  const E_PRESETS = {
+    'Customer by mnemonic': ['%CUSTOMER', [['MNEMONIC', 'EQ', 'ABCLTD']]],
+    'Accounts of a customer': ['%ACCOUNT', [['CUSTOMER', 'EQ', '100724']]],
+    'Names like…': ['%CUSTOMER', [['SHORT.NAME', 'LK', '...ABC...']]],
+    'Date range': ['%FUNDS.TRANSFER', [['PROCESSING.DATE', 'RG', '20260101 20261231']]],
+  };
+  for (const [name, [enq, crit]] of Object.entries(E_PRESETS)) $('#e-presets').append(el('button', { class: 'chip', type: 'button', onclick: () => {
+    $('#e-name').value = enq; critBox.replaceChildren(); crit.forEach(([n, o, v]) => addCrit({ name: n, op: o, value: v })); renderEnq();
+  } }, name));
+  const buildEnq = (maskPw) => {
+    const user = $('#e-user').value.trim(), pass = $('#e-pass').value, co = $('#e-co').value.trim(), name = $('#e-name').value.trim(), crit = getCrit();
+    const pw = maskPw && pass ? '•'.repeat(Math.min(pass.length, 8)) : pass;
+    const segs = [['op', 'ENQUIRY.SELECT'], ['opt', ''], ['usr', trimEnd([user, pw, co]).join('/')], ['id', name]];
+    crit.forEach(c => segs.push(['data', `${c.name}:${c.op}=${escVal(c.value)}`]));
+    return { user, pass, name, crit, segs, text: segs.map(x => x[1]).join(',') };
+  };
+  const renderEnq = () => {
+    const real = buildEnq(false), shown = buildEnq(!showPw);
+    const ready = !!(real.name || real.user || real.crit.length);
+    renderSegs($('#e-out'), shown.segs, ready, 'Fill in the enquiry, user and password…');
+    $('#e-len').textContent = `${real.text.length} chars`;
+    const n = [];
+    if (ready) {
+      if (!real.name) n.push(['bad', 'Enquiry name is required.']);
+      if (!real.user || !real.pass) n.push(['bad', 'User and password are required.']);
+      for (const c of real.crit) {
+        if (['RG', 'NR'].includes(c.op) && c.value.split(/\s+/).filter(Boolean).length !== 2) n.push(['warn', `<code>${c.name}:${c.op}</code> expects two values separated by a space.`]);
+        if (!c.value) n.push(['warn', `<code>${c.name}</code> has no value.`]);
+      }
+      if (!n.length) n.push(['ok', 'Looks good. The response comes back as rows; paste it into Decode to see a table.']);
+    }
+    renderNotes($('#e-notes'), n);
+  };
+  $('#p-enq').addEventListener('input', renderEnq);
+  $('#p-enq').addEventListener('change', renderEnq);
+  $('#e-copy').addEventListener('click', async () => {
+    const r = buildEnq(false); if (!r.name) return toast('Add an enquiry name first');
+    await copy(r.text); saveHist(r.text); toast('Copied enquiry message');
+  });
+
+  /* ---------- decode ---------- */
+  // Split on a separator, but not inside double-quoted text.
+  function splitTop(text, sep = ',') {
+    const out = []; let cur = '', q = false;
+    for (const ch of text) { if (ch === '"') q = !q; if (ch === sep && !q) { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out;
+  }
+  const STATUS = { '1': ['good', 'Success'], '-1': ['bad', 'Error'], '-2': ['warn', 'Override'], '-3': ['warn', 'Offline: queued'] };
+
+  const loadRequest = (text, fromHist) => {
+    const p = splitTop(text.trim());
+    if (/^ENQUIRY\.SELECT$/i.test(p[0])) {
+      const [u = '', pw = '', co = ''] = (p[2] || '').split('/');
+      $('#e-user').value = $('#t-user').value = u.toUpperCase(); $('#e-co').value = $('#t-co').value = co.toUpperCase();
+      if (pw && pw !== '****') $('#e-pass').value = $('#t-pass').value = pw;
+      $('#e-name').value = p[3] || ''; critBox.replaceChildren();
+      p.slice(4).forEach(t => { const m = /^([^:=]+):([A-Z]+)=(.*)$/i.exec(t); if (m) addCrit({ name: m[1].toUpperCase(), op: m[2].toUpperCase(), value: unescVal(m[3]) }); });
+      if (!critBox.children.length) addCrit();
+      showTab('enq'); renderEnq(); toast(fromHist ? 'Loaded (enter the password again)' : 'Loaded into the enquiry builder'); return;
+    }
+    const [ver = '', func = 'I', proc = '', gts = '', auth = ''] = (p[1] || '').split('/');
+    const [u = '', pw = '', co = ''] = (p[2] || '').split('/');
+    $('#t-app').value = (p[0] || '').toUpperCase(); $('#t-ver').value = ver; $('#t-func').value = func || 'I';
+    $('#t-proc').value = proc; $('#t-gts').value = gts; $('#t-auth').value = auth;
+    $('#t-user').value = $('#e-user').value = u.toUpperCase(); $('#t-co').value = $('#e-co').value = co.toUpperCase();
+    if (pw && pw !== '****') $('#t-pass').value = $('#e-pass').value = pw;
+    $('#t-id').value = (p[3] || '').replace(/\^/g, '/').replace(/\?/g, ',');
+    setFields(p.slice(4).map(parseToken).filter(Boolean).map(f => ({ ...f, value: unescVal(f.value) })));
+    showTab('txn'); renderTxn(); renderEnq(); toast(fromHist ? 'Loaded (enter the password again)' : 'Loaded into the builder');
+  };
+
+  const fieldTable = (tokens, opts, rowClass) => {
+    const rows = [];
+    const plain = [];
+    tokens.forEach(t => { const f = parseToken(t); if (f) rows.push(f); else if (t.trim()) plain.push(t.trim()); });
+    const show = v => opts.q ? unescVal(v) : v;
+    const tb = el('tbody');
+    let lastKey = '';
+    rows.forEach(f => {
+      const key = `${f.name}`;
+      const sameField = opts.group && key === lastKey;
+      tb.append(el('tr', { class: rowClass ? rowClass(f) : '' },
+        el('td', { class: 'n' }, sameField ? '' : f.name),
+        el('td', { class: 'n' }, [f.mv, f.sv].filter(Boolean).join(':') || '—'),
+        el('td', {}, show(f.value))));
+      lastKey = key;
+    });
+    const wrap = el('div');
+    if (plain.length) wrap.append(el('ul', { class: 'notes' }, plain.map(t => el('li', { class: rowClass ? 'bad' : 'info' }, show(t)))));
+    if (rows.length) wrap.append(el('div', { class: 'tbl-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Field'), el('th', {}, 'mv:sv'), el('th', {}, 'Value'))), tb)));
+    return { wrap, count: rows.length };
+  };
+
+  const decode = () => {
+    const raw = $('#d-in').value.trim(), res = $('#d-res');
+    res.replaceChildren();
+    if (!raw) return;
+    const opts = { q: $('#d-q').checked, group: $('#d-group').checked };
+    const card = el('div', { class: 'card', style: 'margin-top:16px' });
+    res.append(card);
+    const p = splitTop(raw);
+    const head = /^([^,/]*)\/([^,/]*)\/(-?\d+)(?:\/([^,]*))?$/.exec(p[0]);
+
+    if (head) { // transaction response
+      const [, id, msgId, code, extra] = head;
+      const [cls, txt] = STATUS[code] || ['warn', 'Status ' + code];
+      const isErr = code === '-1';
+      card.append(el('h3', {}, 'Transaction response', el('span', { class: 'status ' + cls }, `${code} · ${txt}`)));
+      card.append(el('dl', { class: 'kv' }, el('dt', {}, 'Record id'), el('dd', {}, id || '—'), el('dt', {}, 'Message id'), el('dd', {}, msgId || '—'),
+        extra ? el('dt', {}, 'Flag') : null, extra ? el('dd', {}, extra) : null));
+      const t = fieldTable(p.slice(1), opts, isErr ? () => 'err' : (f) => /^OVERRIDE/.test(f.name) ? 'ovr' : '');
+      if (isErr) card.append(el('p', { class: 'muted', style: 'margin-top:14px' }, 'Each row is a field that failed and the reason T24 gave.'));
+      card.append(t.wrap);
+      const ovr = p.slice(1).filter(x => /^OVERRIDE/.test(x)).length;
+      card.append(el('p', { class: 'muted', style: 'margin-top:12px' }, `${t.count} field value${t.count === 1 ? '' : 's'}` + (ovr ? ` · ${ovr} override${ovr === 1 ? '' : 's'} (highlighted)` : '')));
+      return;
+    }
+    if (/^ENQUIRY\.SELECT,/i.test(raw) || (p.length >= 4 && /\//.test(p[2] || '') && !/::|\t/.test(raw))) { // a request
+      const enq = /^ENQUIRY\.SELECT/i.test(p[0]);
+      card.append(el('h3', {}, enq ? 'Enquiry request' : 'Transaction request', el('button', { class: 'btn primary', type: 'button', onclick: () => loadRequest(raw) }, 'Edit in builder')));
+      const [ver = '', func = '', proc = '', gts = '', auth = ''] = (p[1] || '').split('/');
+      const [u = '', pw = '', co = ''] = (p[2] || '').split('/');
+      const kv = enq
+        ? [['Enquiry', p[3]], ['User', u], ['Password', pw ? '•'.repeat(Math.min(pw.length, 8)) : '—'], ['Company', co]]
+        : [['Application', p[0]], ['Version', ver], ['Function', func], ['Process', proc], ['GTS control', gts], ['No. of auth', auth], ['User', u], ['Password', pw ? '•'.repeat(Math.min(pw.length, 8)) : '—'], ['Company', co], ['Transaction id', p[3]]];
+      card.append(el('dl', { class: 'kv' }, kv.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')])));
+      if (enq) {
+        const tb = el('tbody', {}, p.slice(4).map(t => { const m = /^([^:=]+):([A-Z]+)=(.*)$/i.exec(t) || [, t, '', '']; return el('tr', {}, el('td', { class: 'n' }, m[1]), el('td', { class: 'n' }, m[2]), el('td', {}, opts.q ? unescVal(m[3]) : m[3])); }));
+        card.append(el('div', { class: 'tbl-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Field'), el('th', {}, 'Op'), el('th', {}, 'Value'))), tb)));
+      } else card.append(fieldTable(p.slice(4), opts).wrap);
+      return;
+    }
+    // enquiry response: header defs "ID::Label/..." then rows of tab-separated quoted values
+    let cols = [], rows = [], info = [];
+    for (const seg of p) {
+      if (/::/.test(seg) && !/^\s*"/.test(seg)) cols = cols.concat(seg.split('/').map(c => { const [id, lbl] = c.split('::'); return lbl || id; }));
+      else if (/^\s*"/.test(seg) || seg.includes('\t')) rows.push(splitTop(seg, '\t').map(v => v.trim().replace(/^"|"$/g, '')));
+      else if (seg.trim()) info.push(seg.trim());
+    }
+    if (rows.length || cols.length) {
+      const width = Math.max(cols.length, ...rows.map(r => r.length), 1);
+      const err = rows.length === 0 && info.length;
+      card.append(el('h3', {}, 'Enquiry response', el('span', { class: 'status ' + (rows.length ? 'good' : 'warn') }, `${rows.length} row${rows.length === 1 ? '' : 's'}`)));
+      if (info.length) card.append(el('ul', { class: 'notes' }, info.map(t => el('li', { class: err ? 'warn' : 'info' }, t))));
+      const head = el('tr', {}, Array.from({ length: width }, (_, i) => el('th', {}, cols[i] || `col ${i + 1}`)));
+      const body = el('tbody', {}, rows.map(r => el('tr', {}, Array.from({ length: width }, (_, i) => el('td', {}, opts.q ? unescVal(r[i] || '') : (r[i] || ''))))));
+      card.append(el('div', { class: 'tbl-wrap' }, el('table', {}, el('thead', {}, head), body)));
+      card.append(el('div', { class: 'btns', style: 'margin-top:12px' }, el('button', { class: 'btn', type: 'button', onclick: async () => {
+        const tsv = [Array.from({ length: width }, (_, i) => cols[i] || `col ${i + 1}`)].concat(rows).map(r => r.join('\t')).join('\n');
+        await copy(tsv); toast('Copied as TSV: paste into a spreadsheet');
+      } }, 'Copy as spreadsheet rows')));
+      return;
+    }
+    card.append(el('h3', {}, 'Not recognised', el('span', { class: 'status warn' }, '?')));
+    card.append(el('p', { class: 'muted' }, 'This doesn\'t look like an OFS request or response. Responses start with "id/message id/status", e.g. 100724//1,… and requests start with "APPLICATION,version/function,user/password,…".'));
+  };
+  $('#d-in').addEventListener('input', decode);
+  $('#d-q').addEventListener('change', decode);
+  $('#d-group').addEventListener('change', decode);
+  $('#d-clear').addEventListener('click', () => { $('#d-in').value = ''; decode(); $('#d-in').focus(); });
+  const SAMPLES = [
+    '100724//1,MNEMONIC:1:1=ABCLTD,SHORT.NAME:1:1=ABC Ltd,NAME.1:1:1=ABC Trading Limited,STREET:1:1=12 Main Road,STREET:2:1=Bole? Addis Ababa,SECTOR:1:1=1001,LANGUAGE:1:1=1,NATIONALITY:1:1=ET,RESIDENCE:1:1=ET,OVERRIDE:1:1=Customer has no KYC documents,RECORD.STATUS:1:1=INAU,CURR.NO:1:1=1,INPUTTER:1:1=32824_INPUTTER__OFS_GCS,CO.CODE:1:1=ET0010001',
+    '/MSG042/-1/NO,MNEMONIC:1:1=INPUT MISSING,SECTOR:1:1=INVALID SECTOR CODE,NATIONALITY:1:1=MISSING COUNTRY - RECORD',
+    ',@ID::Customer/MNEMONIC::Mnemonic/SHORT.NAME::Name/SECTOR::Sector,"100724"\t"ABCLTD"\t"ABC Ltd"\t"1001","100731"\t"ZEBRA"\t"Zebra Coffee PLC"\t"1100","100748"\t"KIDUS"\t"Kidus Tesfaye"\t"1001"',
+  ];
+  $('#d-sample').addEventListener('click', () => { const i = (($('#d-sample').i = (($('#d-sample').i ?? -1) + 1) % SAMPLES.length)); $('#d-in').value = SAMPLES[i]; decode(); });
+
+  /* ---------- reference ---------- */
+  const REF = [
+    ['Message layout', 'table', [
+      ['Transaction', 'APP,VERSION/FUNC/PROCESS/GTS/AUTH,USER/PASS/COMPANY,ID,FIELD:MV:SV=VALUE,…'],
+      ['Enquiry', 'ENQUIRY.SELECT,,USER/PASS/COMPANY,ENQUIRY,FIELD:OP=VALUE,…'],
+      ['Response', 'ID/MSG.ID/STATUS,FIELD:MV:SV=VALUE,…'],
+      ['Enquiry response', 'header,COL::Label/…,"v1"⇥"v2"…,"v1"⇥"v2"…'],
+    ]],
+    ['Functions', 'table', [['I', 'Input: new record, or amend an existing one'], ['A', 'Authorise an unauthorised (INAU) record'], ['S', 'See: read a record, no change'], ['R', 'Reverse a live record'], ['D', 'Delete an unauthorised record'], ['V', 'Verify (used by some applications, e.g. AA, PD)']]],
+    ['Response status', 'table', [['1', 'Success'], ['-1', 'Error: each field lists what was wrong'], ['-2', 'Override not accepted'], ['-3', 'Offline: the message was queued']]],
+    ['Special characters', 'table', [
+      [',  →  ?', 'A comma inside a value or ID (ACCOUNT,CURR → ACCOUNT?CURR)'],
+      ['/  →  ^', 'A slash inside an ID (BNK/AC.EOD → BNK^AC.EOD)'],
+      ['//', 'Never inside a value: it splits the message'],
+      ['"', 'Stripped in multi-value fields, kept literally in single-value ones'],
+      ['spaces', 'Leading and trailing spaces are trimmed'],
+    ]],
+    ['Enquiry operands', 'table', [
+      ['EQ / NE', 'Equal / not equal'], ['GT / GE', 'Greater than / or equal'], ['LT / LE', 'Less than / or equal'],
+      ['LK / UL', 'Like / unlike: ... is the wildcard (…ABC…)'], ['RG / NR', 'In range / not in range: two values separated by a space'],
+      ['CT / NC', 'Contains / does not contain'], ['BW / EW', 'Begins with / ends with'], ['DNBW / DNEW', 'Does not begin / end with'],
+    ]],
+    ['Record status', 'table', [
+      ['INAU', 'Input, not yet authorised'], ['INA2', 'Waiting for a second authoriser'], ['IHLD', 'Input held (not committed)'],
+      ['RNAU', 'Reversal not yet authorised'], ['DNAU', 'Deletion not yet authorised'], ['REVE', 'Reversed (history)'], ['MAT', 'Matured'], ['LIVE', '(no status) authorised, on the live file'],
+    ]],
+    ['Common abbreviations', 'table', [
+      ['AA', 'Arrangement Architecture'], ['AC', 'Accounts'], ['COB', 'Close of Business (end of day)'], ['DE', 'Delivery (advices, SWIFT, email)'],
+      ['EB', 'Enterprise Base: core framework'], ['FT', 'Funds Transfer'], ['FX', 'Foreign Exchange'], ['LD', 'Loans & Deposits (legacy)'],
+      ['MM', 'Money Market'], ['MV / SV', 'Multi-value / sub-value'], ['NAU', 'Not authorised file ($NAU)'], ['HIS', 'History file ($HIS)'],
+      ['OFS', 'Open Financial Service'], ['PD', 'Past Dues'], ['PW', 'Process Workflow'], ['ST', 'Static tables'], ['TAFJ', 'Temenos Application Framework for Java'],
+      ['TSA', 'T24 Service Agent'], ['tSS', 'T24 Socket Server: runs OFS from a shell'], ['TT', 'Teller'],
+    ]],
+    ['Traps worth knowing', 'traps', [
+      ['About 1 KB per message.', 'tSS cuts longer lines. Split long multi-value input across several messages; later messages amend the unauthorised record. An unchanged first chunk returns LIVE RECORD NOT CHANGED, which is harmless.'],
+      ['Sign on in every message.', 'tSS needs USER/PASSWORD/COMPANY in each message, even within one session.'],
+      ['Dry-run first.', 'Use PROCESS = VALIDATE to see every error without writing anything.'],
+      ['One session, many lines.', 'tRun tSS GCS reads many messages from stdin, so feed a whole file in one go.'],
+      ['tRun exits non-zero.', 'In a shell script under set -e, add || true after the tRun pipe.'],
+      ['IDs with slashes.', 'Some ids (BATCH, TSA.SERVICE) still can\'t be posted by OFS, even with ^.'],
+    ]],
+  ];
+  const renderRef = () => {
+    const q = $('#r-q').value.trim().toLowerCase();
+    const box = $('#ref'); box.replaceChildren();
+    for (const [title, kind, rows] of REF) {
+      const hit = rows.filter(r => !q || title.toLowerCase().includes(q) || r.join(' ').toLowerCase().includes(q));
+      if (!hit.length) continue;
+      const card = el('div', { class: 'card' }, el('h3', {}, title));
+      if (kind === 'traps') card.append(el('ul', { class: 'traps' }, hit.map(([b, t]) => el('li', {}, el('b', {}, b), ' ', t))));
+      else card.append(el('div', { class: 'tbl-wrap', style: 'margin-top:0' }, el('table', {}, el('tbody', {}, hit.map(([a, b]) => el('tr', {}, el('td', {}, a), el('td', { style: 'font-family:var(--sans)' }, b)))))));
+      box.append(card);
+    }
+    if (!box.children.length) box.append(el('p', { class: 'muted' }, 'Nothing matches.'));
+  };
+  $('#r-q').addEventListener('input', renderRef);
+
+  /* ---------- start ---------- */
+  if (!fromHash()) setFields([]);
+  addCrit();
+  renderTxn(); renderEnq(); renderHist(); renderRef();
+})();
+</script>
+</body>
+</html>
