@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OFS Workbench — Farid Senpai</title>
-<meta name="description" content="Build, decode and check Temenos Transact (T24) OFS messages in your browser. Transactions, enquiries, response decoding and a quick reference. Nothing leaves your machine.">
-<meta property="og:title" content="OFS Workbench">
+<title>T24 OFS Message Builder &amp; Decoder · OFS Workbench</title>
+<meta name="description" content="Free T24 OFS message builder and response decoder for Temenos Transact. Build OFS transactions and ENQUIRY.SELECT messages, decode OFS responses into tables, and look up the OFS message format. Runs in your browser.">
+<meta property="og:title" content="T24 OFS Message Builder &amp; Decoder · OFS Workbench">
 <meta property="og:description" content="Build and decode Temenos Transact (T24) OFS messages in the browser.">
 <meta property="og:url" content="https://tools.farid-senpai.com/">
 <meta property="og:image" content="https://farid-senpai.com/img/og-image.png">
@@ -15,6 +15,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta name="theme-color" content="#0c0c0e">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"OFS Workbench","alternateName":"T24 OFS Message Builder and Decoder","url":"https://tools.farid-senpai.com/","applicationCategory":"DeveloperApplication","operatingSystem":"Any (runs in the browser)","description":"Build and decode Temenos Transact (T24) OFS messages: transactions, ENQUIRY.SELECT enquiries and OFS responses, with a quick reference to the OFS message format.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Farid","url":"https://farid-senpai.com/"}}
+</script>
 <style>
   :root {
     --bg: #0c0c0e; --panel: #151518; --panel-2: #111114; --line: #26262b; --rule: #4a4a53;
@@ -28,7 +31,19 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { overflow-x: clip; }
+  html, body { overflow-x: clip; } /* body too: phones size the page by content, ignoring the clip on html alone */
+  .guide { padding: 30px 0 34px; }
+  .guide h2 { font-size: 24px; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .guide > p { color: var(--muted); max-width: 760px; }
+  .guide .cols2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 18px; }
+  .guide .card h3 { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 16px; color: var(--text); }
+  .guide .card p, .guide .card li { color: var(--muted); font-size: 14.5px; }
+  .guide .card p + p, .guide .card p + pre, .guide .card pre + p, .guide .card ul + p, .guide .card pre + ul { margin-top: 10px; }
+  .guide .card ul { padding-left: 18px; display: grid; gap: 6px; margin-top: 8px; }
+  .guide pre { font: 12.5px/1.6 var(--mono); color: var(--accent-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .guide code { font-family: var(--mono); font-size: 12.5px; color: var(--accent-2); }
+  .guide b { color: var(--text); font-weight: 600; }
+  .guide .card + .card { margin-top: 0; }
   body { background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
   a { color: inherit; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; position: relative; }
@@ -190,7 +205,7 @@
 
   <header class="intro rule">
     <div class="label" style="padding-top:26px">// tools / ofs</div>
-    <h1>OFS Workbench</h1>
+    <h1>OFS Workbench <span style="display:block;font-size:.5em;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:6px">T24 OFS message builder &amp; response decoder</span></h1>
     <p class="sub">Build and decode <b>Temenos Transact (T24)</b> OFS messages. It escapes values for you, warns about the quirks that make <code>tSS</code> reject or split a message, and turns responses back into readable tables. <b>Everything runs in your browser</b>: passwords are never saved, logged or put in links.</p>
   </header>
 
@@ -342,6 +357,52 @@
   <section class="pane rule" id="p-ref" hidden>
     <input id="r-q" placeholder="Filter the reference… (e.g. INAU, LK, override)" spellcheck="false" autocomplete="off" style="max-width:420px">
     <div class="ref" id="ref"></div>
+  </section>
+
+  <section class="guide rule" id="guide" aria-labelledby="guide-h">
+    <div class="label" style="padding-top:4px">// guide</div>
+    <h2 id="guide-h">T24 OFS messages, explained</h2>
+    <p><b>OFS (Open Financial Service)</b> is how Temenos Transact (T24) takes input from outside its own screens. An OFS message is one line of text that names an application, a version, a user and the field values to post. Interfaces, scripts and <code>tSS</code> (the T24 Socket Server) all use it. The tool above builds these lines and reads the answers; this section explains the format behind them.</p>
+    <div class="cols2">
+      <div class="card">
+        <h3>OFS message format</h3>
+        <p>A transaction message has five comma-separated parts:</p>
+        <pre>APPLICATION,VERSION/FUNCTION/PROCESS/GTS/AUTH,USER/PASS/COMPANY,ID,FIELD:MV:SV=VALUE,…</pre>
+        <ul>
+          <li><b>Options:</b> the version, the function (<code>I</code> input, <code>A</code> authorise, <code>S</code> see, <code>R</code> reverse, <code>D</code> delete) and <code>PROCESS</code> or <code>VALIDATE</code>.</li>
+          <li><b>Sign-on:</b> user, password and company. <code>tSS</code> needs it in every message.</li>
+          <li><b>Fields:</b> <code>FIELD:2:1=VALUE</code> sets the second multi-value, first sub-value.</li>
+        </ul>
+        <p>Build one in the <b>Transaction</b> tab.</p>
+      </div>
+      <div class="card">
+        <h3>OFS enquiry (ENQUIRY.SELECT)</h3>
+        <p>Enquiries run a T24 enquiry and return its rows:</p>
+        <pre>ENQUIRY.SELECT,,USER/PASS/COMPANY,ENQUIRY.NAME,FIELD:OP=VALUE,…</pre>
+        <p>The operand is <code>EQ</code>, <code>NE</code>, <code>GT</code>, <code>LK</code> (like, with <code>...</code> as the wildcard), <code>RG</code> (range) and so on. Build one in the <b>Enquiry</b> tab.</p>
+      </div>
+      <div class="card">
+        <h3>Reading an OFS response</h3>
+        <pre>ID/MSG.ID/STATUS,FIELD:MV:SV=VALUE,…</pre>
+        <ul>
+          <li><code>1</code>: success. The fields are the record as stored.</li>
+          <li><code>-1</code>: error. Each field lists what was wrong with it.</li>
+          <li><code>-2</code>: an override was not accepted.</li>
+          <li><code>-3</code>: offline, the message was queued.</li>
+        </ul>
+        <p>A <code>-1</code> that carries the whole record (<code>CURR.NO</code>, <code>INPUTTER</code>) usually means the transaction was rolled back because a linked message failed. Paste responses into the <b>Decode</b> tab to see them as a table.</p>
+      </div>
+      <div class="card">
+        <h3>Common OFS errors and traps</h3>
+        <ul>
+          <li><b>Commas and slashes in values:</b> write a comma as <code>?</code> and a slash in an ID as <code>^</code>. Never put <code>//</code> in a value; it splits the message.</li>
+          <li><b>Long messages get cut:</b> <code>tSS</code> reads about 1 KB per line, so split long multi-value input across several messages.</li>
+          <li><b>Dry-run first:</b> <code>VALIDATE</code> returns every error without writing anything.</li>
+          <li><b>Unescaped commas in responses:</b> T24 doesn't escape commas inside response values, so naive splitting breaks addresses and override texts. The decoder joins them back.</li>
+        </ul>
+        <p>More in the <b>Reference</b> tab.</p>
+      </div>
+    </div>
   </section>
 
   <footer class="rule">
