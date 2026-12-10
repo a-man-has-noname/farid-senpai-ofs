@@ -41,7 +41,8 @@
 
   nav { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; font-family: var(--mono); font-size: 14px; }
   nav a { text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
-  nav img { height: 30px; width: auto; }
+  nav img { height: 36px; width: auto; display: block; transition: filter .2s; }
+  nav a:hover img { filter: drop-shadow(0 0 8px rgba(125,211,252,.45)); }
   nav .word span { color: var(--accent); }
   nav .back { color: var(--muted); }
   nav .back:hover { color: var(--text); }
@@ -827,5 +828,6 @@
   renderTxn(); renderEnq(); renderHist(); renderRef();
 })();
 </script>
+<script src="js/topo.js" data-lines=".8" defer></script>
 </body>
 </html>
