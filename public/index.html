@@ -7,9 +7,9 @@
 <meta name="description" content="Build, decode and check Temenos Transact (T24) OFS messages in your browser. Transactions, enquiries, response decoding and a quick reference. Nothing leaves your machine.">
 <meta property="og:title" content="OFS Workbench">
 <meta property="og:description" content="Build and decode Temenos Transact (T24) OFS messages in the browser.">
-<meta property="og:url" content="https://ofs.farid-senpai.com/">
+<meta property="og:url" content="https://tools.farid-senpai.com/">
 <meta property="og:image" content="https://farid-senpai.com/img/og-image.png">
-<link rel="canonical" href="https://ofs.farid-senpai.com/">
+<link rel="canonical" href="https://tools.farid-senpai.com/">
 <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="/img/favicon-64.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
@@ -117,6 +117,10 @@
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { font: 12px var(--mono); background: none; border: 0; color: var(--muted); padding: 5px 10px; cursor: pointer; }
   .seg button[aria-pressed="true"] { background: #1d1d21; color: var(--text); }
+  /* decoder: formatted text / JSON view */
+  .fmt { font: 13px/1.6 var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 14px;
+         white-space: pre; overflow: auto; max-height: 70vh; tab-size: 2; color: var(--text); }
+  .fmt .k { color: var(--accent-2); } .fmt .ix { color: var(--muted); } .fmt .c { color: #6b6b75; } .fmt .s { color: #a5d6a7; } .fmt .e { color: #f87171; } .fmt .o { color: #fbbf24; }
 
   .notes { list-style: none; display: grid; gap: 6px; margin-top: 14px; }
   .notes li { font-size: 13px; padding: 8px 10px 8px 30px; border-radius: 8px; position: relative; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
@@ -320,10 +324,15 @@
   <section class="pane rule" id="p-dec" hidden>
     <div class="card">
       <h3>Paste an OFS request or response <span class="btns"><button class="btn ghost" id="d-sample" type="button">try a sample</button><button class="btn ghost" id="d-clear" type="button">clear</button></span></h3>
-      <textarea id="d-in" rows="5" placeholder="100724//1,MNEMONIC:1:1=ABCLTD,SHORT.NAME:1:1=ABC Ltd,…&#10;or an error such as  /MSG001/-1/NO,MNEMONIC:1:1=INPUT MISSING" spellcheck="false"></textarea>
+      <textarea id="d-in" rows="5" placeholder="100724//1,MNEMONIC:1:1=ABCLTD,SHORT.NAME:1:1=ABC Ltd,…&#10;or an error such as  /MSG001/-1/NO,MNEMONIC:1:1=INPUT MISSING&#10;or a batch: one response per line, or wrapped in &lt;request&gt;…&lt;/request&gt;" spellcheck="false"></textarea>
       <div class="btns" style="margin-top:10px">
         <label class="muted" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="d-q" checked style="width:auto"> show <code style="color:var(--accent-2)">?</code> as a comma</label>
         <label class="muted" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="d-group" checked style="width:auto"> group multi-values</label>
+        <span class="seg" role="group" aria-label="Show the result as" style="margin-left:auto">
+          <button type="button" data-view="table" aria-pressed="true">table</button>
+          <button type="button" data-view="text" aria-pressed="false">text</button>
+          <button type="button" data-view="json" aria-pressed="false">json</button>
+        </span>
       </div>
     </div>
     <div id="d-res"></div>
@@ -691,27 +700,146 @@
     return { wrap, count: rows.length };
   };
 
+  /* formatter: the same result as aligned text or JSON, ready to copy */
+  let view = 'table';
+  try { view = localStorage.getItem('ofs-view') || 'table'; } catch (e) {}
+  const padR = (t, n) => t + ' '.repeat(Math.max(0, n - t.length));
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  // group field tokens by name, in order: { name, vals: [{ mv, sv, value }] }
+  const groupFields = (tokens, q) => {
+    const order = [], by = {}, plain = [];
+    tokens.forEach(t => {
+      const f = parseToken(t);
+      if (!f) { if (t.trim()) plain.push(q ? unescVal(t.trim()) : t.trim()); return; }
+      if (!by[f.name]) { by[f.name] = { name: f.name, vals: [] }; order.push(by[f.name]); }
+      by[f.name].vals.push({ mv: +f.mv || 1, sv: +f.sv || 1, value: q ? unescVal(f.value) : f.value });
+    });
+    return { fields: order, plain };
+  };
+  // text: FIELD = value, with multi-values listed under the field as [mv] or [mv.sv]
+  const fieldsText = (g, tag = () => '') => {
+    const lines = [];
+    const w = Math.max(0, ...g.fields.map(f => f.name.length));
+    g.fields.forEach(f => {
+      const multi = f.vals.length > 1 || f.vals.some(v => v.mv > 1 || v.sv > 1);
+      const subs = f.vals.some(v => v.sv > 1);
+      f.vals.forEach((v, i) => {
+        const ix = !multi ? '' : subs ? `[${v.mv}.${v.sv}]` : `[${v.mv}]`;
+        lines.push([tag(f.name), padR(i ? '' : f.name, w), ix, v.value]);
+      });
+    });
+    const iw = Math.max(0, ...lines.map(l => l[2].length));
+    return lines.map(([cls, name, ix, val]) => `<span class="k">${esc(name)}</span> <span class="ix">${padR(ix, iw)}</span> = <span class="${cls}">${esc(val)}</span>`);
+  };
+  // json: single values stay strings; multi-values become arrays, sub-values nested
+  const fieldsJson = g => {
+    const o = {};
+    g.fields.forEach(f => {
+      const arr = [];
+      f.vals.forEach(v => { (arr[v.mv - 1] ||= [])[v.sv - 1] = v.value; });
+      const tidy = Array.from(arr, m => { const a = Array.from(m || [null], x => x ?? null); return a.length === 1 ? a[0] : a; });
+      o[f.name] = tidy.length === 1 && !f.vals.some(v => v.sv > 1) ? tidy[0] : tidy;   // keep [[…]] when there are sub-values
+    });
+    return o;
+  };
+  const jsonHtml = obj => esc(JSON.stringify(obj, null, 2))
+    .replace(/^(\s*)("(?:[^"\\]|\\.)*")(?=: )/gm, '$1<span class="k">$2</span>')
+    .replace(/(: |^\s*)("(?:[^"\\]|\\.)*")(,?)$/gm, '$1<span class="s">$2</span>$3');
+  // a <pre> with a copy button; the copy is plain text, without the colours
+  const fmtBlock = (html, label) => {
+    const pre = el('div', { class: 'fmt', tabindex: '0' }); pre.innerHTML = html;
+    return el('div', {}, pre, el('div', { class: 'btns', style: 'margin-top:10px' },
+      el('button', { class: 'btn', type: 'button', onclick: async () => { await copy(pre.textContent); toast(`Copied as ${label}`); } }, `Copy as ${label}`)));
+  };
+  const headText = kv => { const w = Math.max(...kv.map(([k]) => k.length)); return kv.map(([k, v]) => `<span class="c"># ${padR(k, w)} : ${esc(v || '—')}</span>`); };
+
+  // T24 does not escape commas inside values in a response (addresses, override texts), so a
+  // piece with no FIELD:mv:sv= in front belongs to the value before it.
+  const isField = t => /^\s*[@A-Z0-9][\w.@-]*(?::\d*){0,2}\s*=/i.test(t);
+  const mergeCont = toks => toks.reduce((out, t) => {
+    if (out.length && !isField(t) && isField(out[out.length - 1])) out[out.length - 1] += ',' + t; else out.push(t);
+    return out;
+  }, []);
+  // a batch: <request>…</request> (or <response>, <ofsResponse>…) elements, or one message per line
+  const splitMessages = raw => {
+    const tagged = [...raw.matchAll(/<([\w:.-]+)[^>]*>([^<]*)<\/\1>/g)].map(m => m[2].trim()).filter(Boolean);
+    if (tagged.length) return tagged;
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const heads = lines.filter(l => /^[^,/]*\/[^,/]*\/-?\d+(\/[^,]*)?,/.test(l));
+    return lines.length > 1 && heads.length === lines.length ? lines : [raw];
+  };
+
   const decode = () => {
     const raw = $('#d-in').value.trim(), res = $('#d-res');
     res.replaceChildren();
     if (!raw) return;
+    const msgs = splitMessages(raw);
+    if (msgs.length === 1) { decodeOne(msgs[0], res); return; }
+    // summary of the batch, then one card per message
+    const sum = el('div', { class: 'card', style: 'margin-top:16px' });
+    res.append(sum);
+    const rows = [];
+    msgs.forEach((m, i) => {
+      const box = el('div', { id: `msg-${i + 1}` }); res.append(box);
+      decodeOne(m, box);
+      const t3 = box.querySelector('h3')?.firstChild; if (t3 && t3.nodeType === 3) t3.textContent = `#${i + 1} · ${t3.textContent}`;
+      const h = /^([^,/]*)\/([^,/]*)\/(-?\d+)(?:\/([^,]*))?(?:,|$)/.exec(m);
+      const toks = h ? mergeCont(splitTop(m).slice(1)) : [];
+      const [cls, txt] = h ? (STATUS[h[3]] || ['warn', 'Status ' + h[3]]) : ['warn', '?'];
+      const rb = h && h[3] === '-1' && toks.some(t => /^\s*(CURR\.NO|INPUTTER|DATE\.TIME|RECORD\.STATUS)\b/.test(t));
+      const first = h && h[3] === '-1' && !rb ? toks.map(parseToken).find(Boolean) : null;
+      rows.push({ i, id: h ? h[1] : '', msgId: h ? h[2] : '', cls, txt: h ? `${h[3]} · ${txt}` : 'not a response',
+        note: rb ? 'rolled back: no field errors of its own' : first ? `${first.name}: ${first.value}` : h ? `${toks.filter(isField).length} fields` + (toks.some(t => /^OVERRIDE/.test(t)) ? ', overrides' : '') : '' });
+    });
+    const bad = rows.filter(r => r.cls === 'bad').length, rbN = rows.filter(r => /rolled back/.test(r.note)).length, ok = rows.filter(r => r.cls === 'good').length;
+    sum.append(el('h3', {}, `Batch of ${msgs.length} messages`, el('span', { class: 'status ' + (bad ? 'bad' : 'good') }, bad ? `${bad} failed` : 'all ok')));
+    sum.append(el('p', { class: 'muted' }, `${ok} succeeded · ${bad} failed` + (rbN ? ` (${rbN} only rolled back)` : '') + (msgs.length - ok - bad ? ` · ${msgs.length - ok - bad} other` : '')));
+    sum.append(el('div', { class: 'tbl-wrap' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Record id'), el('th', {}, 'Message id'), el('th', {}, 'Status'), el('th', {}, ''))),
+      el('tbody', {}, rows.map(r => el('tr', { class: r.cls === 'bad' && !/rolled back/.test(r.note) ? 'err' : '', style: 'cursor:pointer', onclick: () => $(`#msg-${r.i + 1}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+        el('td', { class: 'n' }, String(r.i + 1)), el('td', { class: 'n' }, r.id || '—'), el('td', {}, r.msgId || '—'),
+        el('td', {}, el('span', { class: 'status ' + r.cls }, r.txt)), el('td', { class: 'muted' }, r.note)))))));
+  };
+
+  const decodeOne = (raw, res) => {
     const opts = { q: $('#d-q').checked, group: $('#d-group').checked };
     const card = el('div', { class: 'card', style: 'margin-top:16px' });
     res.append(card);
     const p = splitTop(raw);
     const head = /^([^,/]*)\/([^,/]*)\/(-?\d+)(?:\/([^,]*))?$/.exec(p[0]);
+    const body = head ? mergeCont(p.slice(1)) : [];
 
     if (head) { // transaction response
       const [, id, msgId, code, extra] = head;
       const [cls, txt] = STATUS[code] || ['warn', 'Status ' + code];
-      const isErr = code === '-1';
+      const hasRecord = body.some(t => /^\s*(CURR\.NO|INPUTTER|DATE\.TIME|RECORD\.STATUS)\b/.test(t));
+      const rolledBack = code === '-1' && hasRecord;
+      const isErr = code === '-1' && !rolledBack;
       card.append(el('h3', {}, 'Transaction response', el('span', { class: 'status ' + cls }, `${code} · ${txt}`)));
-      card.append(el('dl', { class: 'kv' }, el('dt', {}, 'Record id'), el('dd', {}, id || '—'), el('dt', {}, 'Message id'), el('dd', {}, msgId || '—'),
+      if (view === 'table') card.append(el('dl', { class: 'kv' }, el('dt', {}, 'Record id'), el('dd', {}, id || '—'), el('dt', {}, 'Message id'), el('dd', {}, msgId || '—'),
         extra ? el('dt', {}, 'Flag') : null, extra ? el('dd', {}, extra) : null));
-      const t = fieldTable(p.slice(1), opts, isErr ? () => 'err' : (f) => /^OVERRIDE/.test(f.name) ? 'ovr' : '');
+      if (view !== 'table') {
+        const g = groupFields(body, opts.q);
+        const head = [['Record id', id], ['Message id', msgId], ['Status', `${code} ${txt}`]].concat(extra ? [['Flag', extra]] : []);
+        if (view === 'json') {
+          const out = { recordId: id || null, messageId: msgId || null, status: +code, statusText: txt };
+          if (extra) out.flag = extra;
+          if (rolledBack) out.note = 'No field errors: rolled back because a linked message failed';
+          out[isErr ? 'errors' : 'fields'] = fieldsJson(g);
+          if (g.plain.length) out.messages = g.plain;
+          card.append(fmtBlock(jsonHtml(out), 'JSON'));
+        } else {
+          const body = fieldsText(g, n => isErr ? 'e' : /^OVERRIDE/.test(n) ? 'o' : '');
+          if (rolledBack) head.push(['Note', 'no field errors: rolled back, a linked message failed']);
+          card.append(fmtBlock(headText(head).concat(g.plain.map(t => `<span class="${isErr ? 'e' : 'c'}"># ${esc(t)}</span>`), [''], body).join('\n'), 'text'));
+        }
+        return;
+      }
+      const t = fieldTable(body, opts, isErr ? () => 'err' : (f) => /^OVERRIDE/.test(f.name) ? 'ovr' : '');
       if (isErr) card.append(el('p', { class: 'muted', style: 'margin-top:14px' }, 'Each row is a field that failed and the reason T24 gave.'));
+      if (rolledBack) card.append(el('ul', { class: 'notes', style: 'margin-top:14px' }, el('li', { class: 'warn' }, 'Status -1, but T24 sent back the whole record and no field errors. This usually means the transaction was rolled back because a linked message in the same request failed: look for the one with field errors.')));
       card.append(t.wrap);
-      const ovr = p.slice(1).filter(x => /^OVERRIDE/.test(x)).length;
+      const ovr = body.filter(x => /^OVERRIDE/.test(x)).length;
       card.append(el('p', { class: 'muted', style: 'margin-top:12px' }, `${t.count} field value${t.count === 1 ? '' : 's'}` + (ovr ? ` · ${ovr} override${ovr === 1 ? '' : 's'} (highlighted)` : '')));
       return;
     }
@@ -723,6 +851,23 @@
       const kv = enq
         ? [['Enquiry', p[3]], ['User', u], ['Password', pw ? '•'.repeat(Math.min(pw.length, 8)) : '—'], ['Company', co]]
         : [['Application', p[0]], ['Version', ver], ['Function', func], ['Process', proc], ['GTS control', gts], ['No. of auth', auth], ['User', u], ['Password', pw ? '•'.repeat(Math.min(pw.length, 8)) : '—'], ['Company', co], ['Transaction id', p[3]]];
+      if (view !== 'table') {
+        const crit = enq ? p.slice(4).map(t => { const m = /^([^:=]+):([A-Z]+)=(.*)$/i.exec(t) || [, t, '', '']; return [m[1], m[2], opts.q ? unescVal(m[3]) : m[3]]; }) : [];
+        const g = enq ? null : groupFields(p.slice(4), opts.q);
+        if (view === 'json') {
+          const camel = k => k.toLowerCase().replace(/[^a-z]+(.)/g, (_, c) => c.toUpperCase());
+          const out = Object.fromEntries(kv.map(([k, v]) => [camel(k), v || null]));
+          if (enq) out.criteria = crit.map(([field, op, value]) => ({ field, op, value })); else out.fields = fieldsJson(g);
+          card.append(fmtBlock(jsonHtml(out), 'JSON'));
+        } else {
+          const w0 = Math.max(0, ...crit.map(c => c[0].length)), w1 = Math.max(0, ...crit.map(c => c[1].length));
+          const body = enq
+            ? crit.map(([f, o, v]) => `<span class="k">${esc(padR(f, w0))}</span> <span class="ix">${padR(o, w1)}</span> <span class="s">${esc(v)}</span>`)
+            : fieldsText(g);
+          card.append(fmtBlock(headText(kv).concat([''], body).join('\n'), 'text'));
+        }
+        return;
+      }
       card.append(el('dl', { class: 'kv' }, kv.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')])));
       if (enq) {
         const tb = el('tbody', {}, p.slice(4).map(t => { const m = /^([^:=]+):([A-Z]+)=(.*)$/i.exec(t) || [, t, '', '']; return el('tr', {}, el('td', { class: 'n' }, m[1]), el('td', { class: 'n' }, m[2]), el('td', {}, opts.q ? unescVal(m[3]) : m[3])); }));
@@ -742,6 +887,17 @@
       const err = rows.length === 0 && info.length;
       card.append(el('h3', {}, 'Enquiry response', el('span', { class: 'status ' + (rows.length ? 'good' : 'warn') }, `${rows.length} row${rows.length === 1 ? '' : 's'}`)));
       if (info.length) card.append(el('ul', { class: 'notes' }, info.map(t => el('li', { class: err ? 'warn' : 'info' }, t))));
+      const names = Array.from({ length: width }, (_, i) => cols[i] || `col ${i + 1}`);
+      if (view !== 'table') {
+        const data = rows.map(r => names.map((_, i) => opts.q ? unescVal(r[i] || '') : (r[i] || '')));
+        if (view === 'json') card.append(fmtBlock(jsonHtml(data.map(r => Object.fromEntries(names.map((n, i) => [n, r[i]])))), 'JSON'));
+        else {
+          const w = names.map((n, i) => Math.max(n.length, ...data.map(r => r[i].length)));
+          const line = r => r.map((v, i) => padR(v, w[i])).join('  ').trimEnd();
+          card.append(fmtBlock([`<span class="k">${esc(line(names))}</span>`, `<span class="c">${w.map(n => '-'.repeat(n)).join('  ')}</span>`].concat(data.map(r => esc(line(r)))).join('\n'), 'text'));
+        }
+        return;
+      }
       const head = el('tr', {}, Array.from({ length: width }, (_, i) => el('th', {}, cols[i] || `col ${i + 1}`)));
       const body = el('tbody', {}, rows.map(r => el('tr', {}, Array.from({ length: width }, (_, i) => el('td', {}, opts.q ? unescVal(r[i] || '') : (r[i] || ''))))));
       card.append(el('div', { class: 'tbl-wrap' }, el('table', {}, el('thead', {}, head), body)));
@@ -757,6 +913,9 @@
   $('#d-in').addEventListener('input', decode);
   $('#d-q').addEventListener('change', decode);
   $('#d-group').addEventListener('change', decode);
+  const setView = v => { view = v; $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); try { localStorage.setItem('ofs-view', v); } catch (e) {} decode(); };
+  $$('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
   $('#d-clear').addEventListener('click', () => { $('#d-in').value = ''; decode(); $('#d-in').focus(); });
   const SAMPLES = [
     '100724//1,MNEMONIC:1:1=ABCLTD,SHORT.NAME:1:1=ABC Ltd,NAME.1:1:1=ABC Trading Limited,STREET:1:1=12 Main Road,STREET:2:1=Bole? Addis Ababa,SECTOR:1:1=1001,LANGUAGE:1:1=1,NATIONALITY:1:1=ET,RESIDENCE:1:1=ET,OVERRIDE:1:1=Customer has no KYC documents,RECORD.STATUS:1:1=INAU,CURR.NO:1:1=1,INPUTTER:1:1=32824_INPUTTER__OFS_GCS,CO.CODE:1:1=ET0010001',

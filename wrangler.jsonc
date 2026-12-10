@@ -1,10 +1,14 @@
-// Cloudflare config for ofs.farid-senpai.com.
+// Cloudflare config for tools.farid-senpai.com (formerly ofs.farid-senpai.com, which now redirects here).
 // Cloudflare reads this on every push to GitHub and deploys the files in ./public (no build step).
 {
   "name": "farid-senpai-ofs",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
-  "routes": [{ "pattern": "ofs.farid-senpai.com", "custom_domain": true }],
+  "main": "worker.js",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "routes": [
+    { "pattern": "tools.farid-senpai.com", "custom_domain": true },
+    { "pattern": "ofs.farid-senpai.com", "custom_domain": true }
+  ],
   "workers_dev": false,
   "preview_urls": false
 }
