@@ -830,6 +830,9 @@
     return lines.length > 1 && heads.length === lines.length ? lines : [raw];
   };
 
+  // batch filter: all, pass (status 1), fail (-1 with its own field errors), rb (-1 rolled back), other
+  let dFilter = 'all';
+  const FILTERS = [['all', 'all'], ['pass', 'passed'], ['fail', 'failed'], ['rb', 'rolled back'], ['other', 'other']];
   const decode = () => {
     const raw = $('#d-in').value.trim(), res = $('#d-res');
     res.replaceChildren();
@@ -849,17 +852,36 @@
       const [cls, txt] = h ? (STATUS[h[3]] || ['warn', 'Status ' + h[3]]) : ['warn', '?'];
       const rb = h && h[3] === '-1' && toks.some(t => /^\s*(CURR\.NO|INPUTTER|DATE\.TIME|RECORD\.STATUS)\b/.test(t));
       const first = h && h[3] === '-1' && !rb ? toks.map(parseToken).find(Boolean) : null;
-      rows.push({ i, id: h ? h[1] : '', msgId: h ? h[2] : '', cls, txt: h ? `${h[3]} · ${txt}` : 'not a response',
+      rows.push({ i, raw: m, box, cat: !h ? 'other' : h[3] === '1' ? 'pass' : h[3] === '-1' ? (rb ? 'rb' : 'fail') : 'other', id: h ? h[1] : '', msgId: h ? h[2] : '', cls, txt: h ? `${h[3]} · ${txt}` : 'not a response',
         note: rb ? 'rolled back: no field errors of its own' : first ? `${first.name}: ${first.value}` : h ? `${toks.filter(isField).length} fields` + (toks.some(t => /^OVERRIDE/.test(t)) ? ', overrides' : '') : '' });
     });
-    const bad = rows.filter(r => r.cls === 'bad').length, rbN = rows.filter(r => /rolled back/.test(r.note)).length, ok = rows.filter(r => r.cls === 'good').length;
+    const n = { all: rows.length }; rows.forEach(r => { n[r.cat] = (n[r.cat] || 0) + 1; });
+    const bad = (n.fail || 0) + (n.rb || 0);
     sum.append(el('h3', {}, `Batch of ${msgs.length} messages`, el('span', { class: 'status ' + (bad ? 'bad' : 'good') }, bad ? `${bad} failed` : 'all ok')));
-    sum.append(el('p', { class: 'muted' }, `${ok} succeeded · ${bad} failed` + (rbN ? ` (${rbN} only rolled back)` : '') + (msgs.length - ok - bad ? ` · ${msgs.length - ok - bad} other` : '')));
+    sum.append(el('p', { class: 'muted' }, `${n.pass || 0} succeeded · ${n.fail || 0} failed` + (n.rb ? ` · ${n.rb} rolled back` : '') + (n.other ? ` · ${n.other} other` : '')));
+    if (!n[dFilter]) dFilter = 'all';
+    const trs = rows.map(r => { r.tr = el('tr', { class: r.cat === 'fail' ? 'err' : '', style: 'cursor:pointer', onclick: () => $(`#msg-${r.i + 1}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+        el('td', { class: 'n' }, String(r.i + 1)), el('td', { class: 'n' }, r.id || '—'), el('td', {}, r.msgId || '—'),
+        el('td', {}, el('span', { class: 'status ' + r.cls }, r.txt)), el('td', { class: 'muted' }, r.note)); return r.tr; });
+    const seg = el('span', { class: 'seg', role: 'group', 'aria-label': 'Show messages' });
+    const shown = el('span', { class: 'muted', style: 'font-size:13px' });
+    const apply = () => {
+      const vis = rows.filter(r => dFilter === 'all' || r.cat === dFilter);
+      rows.forEach(r => { const on = vis.includes(r); r.tr.hidden = !on; r.box.hidden = !on; });
+      [...seg.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.f === dFilter));
+      shown.textContent = dFilter === 'all' ? '' : `showing ${vis.length} of ${rows.length}`;
+      copyBtn.textContent = dFilter === 'all' ? 'Copy all messages' : `Copy ${vis.length} ${FILTERS.find(f => f[0] === dFilter)[1]}`;
+    };
+    FILTERS.forEach(([f, label]) => { if (f === 'all' || n[f]) seg.append(el('button', { type: 'button', 'data-f': f, onclick: () => { dFilter = f; apply(); } }, `${label} ${n[f]}`)); });
+    // copy the shown messages, one per line, e.g. to re-run only the failed ones
+    const copyBtn = el('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+      const vis = rows.filter(r => dFilter === 'all' || r.cat === dFilter);
+      await copy(vis.map(r => r.raw).join('\n')); toast(`Copied ${vis.length} message${vis.length === 1 ? '' : 's'}`); } });
+    sum.append(el('div', { class: 'btns', style: 'margin:12px 0 4px;align-items:center' }, seg, shown, el('span', { style: 'margin-left:auto' }, copyBtn)));
     sum.append(el('div', { class: 'tbl-wrap' }, el('table', {},
       el('thead', {}, el('tr', {}, el('th', {}, '#'), el('th', {}, 'Record id'), el('th', {}, 'Message id'), el('th', {}, 'Status'), el('th', {}, ''))),
-      el('tbody', {}, rows.map(r => el('tr', { class: r.cls === 'bad' && !/rolled back/.test(r.note) ? 'err' : '', style: 'cursor:pointer', onclick: () => $(`#msg-${r.i + 1}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) },
-        el('td', { class: 'n' }, String(r.i + 1)), el('td', { class: 'n' }, r.id || '—'), el('td', {}, r.msgId || '—'),
-        el('td', {}, el('span', { class: 'status ' + r.cls }, r.txt)), el('td', { class: 'muted' }, r.note)))))));
+      el('tbody', {}, trs))));
+    apply();
   };
 
   const decodeOne = (raw, res) => {
