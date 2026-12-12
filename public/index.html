@@ -106,6 +106,7 @@
   .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
   .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .presets .chip { flex: 1 1 auto; text-align: center; }   /* the templates stretch to fill the row */
   .chip { font: 12px var(--mono); color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
   .chip:hover { color: var(--text); border-color: var(--accent); border-style: solid; }
 
@@ -218,9 +219,9 @@
 
   <!-- ============ TRANSACTION ============ -->
   <section class="pane rule" id="p-txn">
+    <div class="presets" id="presets"></div>
     <div class="cols">
       <div>
-        <div class="presets" id="presets"></div>
         <div class="card">
           <h3>Operation &amp; options</h3>
           <div class="row">
@@ -297,9 +298,9 @@
 
   <!-- ============ ENQUIRY ============ -->
   <section class="pane rule" id="p-enq" hidden>
+    <div class="presets" id="e-presets"></div>
     <div class="cols">
       <div>
-        <div class="presets" id="e-presets"></div>
         <div class="card">
           <h3>Enquiry</h3>
           <label class="f"><span>Enquiry name *</span><input id="e-name" placeholder="%CUSTOMER or ENQ.NAME" spellcheck="false" autocomplete="off"></label>
